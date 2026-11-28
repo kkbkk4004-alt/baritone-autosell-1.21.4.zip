@@ -1,0 +1,49 @@
+plugins {
+    // Minecraft 1.21.x is still obfuscated, so the "-remap" Loom variant is the right one.
+    // (For Minecraft 26.1+ this becomes 'net.fabricmc.fabric-loom' - see README.)
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    // nothing extra needed: Baritone's API jar is taken from ./libs
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    // Baritone is only needed at compile time. At runtime the player installs Baritone
+    // themselves, and the addon quietly skips the Baritone integration if it is missing.
+    modCompileOnly files("libs/baritone-api-fabric-${project.baritone_version}.jar")
+}
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") {
+        expand "version": inputs.properties.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+    inputs.property "archivesName", project.base.archivesName
+}

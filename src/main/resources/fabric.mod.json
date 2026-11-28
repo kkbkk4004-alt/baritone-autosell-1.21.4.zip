@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "baritone_autosell",
+  "version": "${version}",
+  "name": "Baritone AutoSell",
+  "description": "Addon for Baritone: automatically sells the items you select (via a server sell command) when your inventory fills up, pausing Baritone while it does so.",
+  "authors": ["you"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.autosell.AutoSellMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
