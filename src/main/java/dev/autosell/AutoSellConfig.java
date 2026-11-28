@@ -49,6 +49,29 @@ public final class AutoSellConfig {
     /** Selected item ids, always stored as "namespace:path". */
     public List<String> items = new ArrayList<>();
 
+    /**
+     * false = "command mode": sellCommand sells directly (e.g. "sell hand").
+     * true  = "GUI mode": sellCommand OPENS a shop window (e.g. "sklep") and guiSteps are clicked in it.
+     */
+    public boolean guiMode = false;
+
+    /** One click inside the shop window. */
+    public static class Step {
+        /** "left", "right" or "shift". */
+        public String click = "left";
+        /**
+         * What to click. Either an item id ("red_dye", "minecraft:quartz"), "{item}" (= the item currently
+         * being sold), "name:text" (slot whose item name contains text) or "slot:N" (slot number).
+         */
+        public String target = "";
+    }
+
+    /** The clicks to make, in order, once the shop window is open. The LAST step is the one that sells. */
+    public List<Step> guiSteps = new ArrayList<>();
+
+    /** GUI mode: keep clicking the last step until the item is gone from the inventory. */
+    public boolean guiRepeatLastClick = true;
+
     public static AutoSellConfig get() {
         return instance;
     }
@@ -84,6 +107,13 @@ public final class AutoSellConfig {
     private void sanitize() {
         if (items == null) items = new ArrayList<>();
         if (sellCommand == null || sellCommand.isBlank()) sellCommand = "sell hand";
+        if (guiSteps == null) guiSteps = new ArrayList<>();
+        guiSteps.removeIf(s -> s == null || s.target == null || s.target.isBlank());
+        for (Step s : guiSteps) {
+            if (s.click == null) s.click = "left";
+            s.click = s.click.toLowerCase(Locale.ROOT);
+            if (!s.click.equals("right") && !s.click.equals("shift")) s.click = "left";
+        }
         hotbarSlot = Math.max(1, Math.min(9, hotbarSlot));
         delayTicks = Math.max(4, delayTicks);
         cooldownTicks = Math.max(20, cooldownTicks);

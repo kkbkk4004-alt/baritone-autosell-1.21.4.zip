@@ -41,7 +41,33 @@ Everything is a client-side command, typed in chat (never sent to the server):
 | `/autosell cooldown <seconds>` | Minimum gap between automatic passes (default 5) |
 | `/autosell pausebaritone <true/false>` | Pause Baritone while selling (default true) |
 | `/autosell held <true/false>` | Move the stack to the hotbar first. Turn off if your sell command doesn't use the held item |
+| `/autosell mode <command/gui>` | `command` = the command sells directly. `gui` = the command opens a shop window and the click steps run (see below) |
+| `/autosell steps add <left/right/shift> <target>` | Add a click for GUI mode. Target = item (`red_dye`), `{item}` (the item being sold), `name:text` or `slot:N` |
+| `/autosell steps` / `remove <n>` / `clear` / `repeat <true/false>` | Show / remove / clear the steps; repeat the last click until the item is gone (default true) |
 | `/autosell` | Show status |
+
+## GUI shops (e.g. `/sklep` > red dye > quartz)
+
+Some servers sell through a chest-style shop window instead of a command. Example setup for a shop where you
+type `/sklep`, click the red dye (category) and then click quartz:
+
+```
+/autosell mode gui
+/autosell command sklep
+/autosell steps clear
+/autosell steps add left red_dye
+/autosell steps add left {item}
+/autosell add quartz
+```
+
+On a pass, for each selected item type the addon: sends `/sklep` > waits for the window > left-clicks the red dye
+> left-clicks the slot showing the item being sold (`{item}`, here quartz) > repeats that last click until the
+item is gone from your inventory > closes the window. The last step is the one that sells.
+
+Tips: if the shop's category icon has a custom name instead of showing the real item, use
+`/autosell steps add left name:barwnik` (matches part of the item's displayed name, ignoring case). If a click
+needs shift or right-click, use `shift` / `right`. Use `slot:N` as a last resort (slots count from 0, top-left).
+If something doesn't click, run `/autosell steps` to check, and raise `/autosell delay` for slow servers.
 
 Settings are saved in `config/baritone-autosell.json`.
 

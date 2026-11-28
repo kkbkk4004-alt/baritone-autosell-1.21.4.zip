@@ -131,7 +131,100 @@ final class AutoSellCommands {
                             return msg(ctx.getSource(), "Move stack to hotbar before selling: "
                                     + AutoSellConfig.get().useHeldItem);
                         })))
+
+                .then(literal("mode")
+                        .then(literal("command").executes(ctx -> setMode(ctx.getSource(), false)))
+                        .then(literal("gui").executes(ctx -> setMode(ctx.getSource(), true))))
+
+                .then(literal("steps")
+                        .executes(ctx -> listSteps(ctx.getSource()))
+                        .then(literal("list").executes(ctx -> listSteps(ctx.getSource())))
+                        .then(literal("clear").executes(ctx -> {
+                            AutoSellConfig.get().guiSteps.clear();
+                            AutoSellConfig.save();
+                            return msg(ctx.getSource(), "All click steps removed.");
+                        }))
+                        .then(literal("add").then(argument("click", StringArgumentType.word())
+                                .suggests(CLICK_TYPES)
+                                .then(argument("target", StringArgumentType.greedyString())
+                                        .suggests(ALL_ITEMS)
+                                        .executes(ctx -> addStep(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "click"),
+                                                StringArgumentType.getString(ctx, "target"))))))
+                        .then(literal("remove").then(argument("number", IntegerArgumentType.integer(1, 50))
+                                .executes(ctx -> removeStep(ctx.getSource(),
+                                        IntegerArgumentType.getInteger(ctx, "number")))))
+                        .then(literal("repeat").then(argument("value", BoolArgumentType.bool())
+                                .executes(ctx -> {
+                                    AutoSellConfig.get().guiRepeatLastClick = BoolArgumentType.getBool(ctx, "value");
+                                    AutoSellConfig.save();
+                                    return msg(ctx.getSource(), "Repeat the last click until the item is gone: "
+                                            + AutoSellConfig.get().guiRepeatLastClick);
+                                }))))
         );
+    }
+
+    // ------------------------------------------------------------------ GUI-mode handlers
+
+    private static final SuggestionProvider<FabricClientCommandSource> CLICK_TYPES = (ctx, builder) -> {
+        String rem = builder.getRemainingLowerCase();
+        for (String s : new String[] {"left", "right", "shift"}) {
+            suggestIfMatches(builder, rem, s);
+        }
+        return builder.buildFuture();
+    };
+
+    private static int setMode(FabricClientCommandSource src, boolean gui) {
+        AutoSellConfig c = AutoSellConfig.get();
+        c.guiMode = gui;
+        AutoSellConfig.save();
+        if (!gui) return msg(src, "Mode: command. /" + c.sellCommand.replaceFirst("^/", "") + " sells directly.");
+        msg(src, "Mode: GUI. /" + c.sellCommand.replaceFirst("^/", "") + " opens the shop, then the click steps run.");
+        if (c.guiSteps.isEmpty()) msg(src, "Now add the clicks, e.g. /autosell steps add left red_dye");
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int addStep(FabricClientCommandSource src, String click, String target) {
+        String kind = click.toLowerCase(java.util.Locale.ROOT);
+        if (!kind.equals("left") && !kind.equals("right") && !kind.equals("shift")) {
+            return err(src, "Click must be left, right or shift (not \"" + click + "\").");
+        }
+        String t = target.trim();
+        String lower = t.toLowerCase(java.util.Locale.ROOT);
+        boolean special = lower.equals("{item}") || lower.startsWith("name:") || lower.startsWith("slot:");
+        if (!special) {
+            String id = AutoSellConfig.normalize(t);
+            if (id == null) return err(src, "Unknown item: " + t + " (or use {item}, name:text, slot:N)");
+            t = shortId(id);
+        }
+        AutoSellConfig.Step s = new AutoSellConfig.Step();
+        s.click = kind;
+        s.target = t;
+        AutoSellConfig c = AutoSellConfig.get();
+        c.guiSteps.add(s);
+        AutoSellConfig.save();
+        return msg(src, "Step " + c.guiSteps.size() + ": " + kind + "-click " + t);
+    }
+
+    private static int removeStep(FabricClientCommandSource src, int number) {
+        AutoSellConfig c = AutoSellConfig.get();
+        if (number > c.guiSteps.size()) return err(src, "There is no step " + number + ".");
+        c.guiSteps.remove(number - 1);
+        AutoSellConfig.save();
+        return msg(src, "Removed step " + number + ".");
+    }
+
+    private static int listSteps(FabricClientCommandSource src) {
+        AutoSellConfig c = AutoSellConfig.get();
+        if (c.guiSteps.isEmpty()) {
+            return msg(src, "No click steps yet. Example: /autosell steps add left red_dye");
+        }
+        msg(src, "Click steps (the last one sells):");
+        int i = 1;
+        for (AutoSellConfig.Step s : c.guiSteps) {
+            msg(src, "  " + i++ + ". " + s.click + "-click " + s.target);
+        }
+        return Command.SINGLE_SUCCESS;
     }
 
     // ------------------------------------------------------------------ handlers
@@ -169,8 +262,13 @@ final class AutoSellCommands {
     private static int status(FabricClientCommandSource src) {
         AutoSellConfig c = AutoSellConfig.get();
         msg(src, "Auto-sell: " + (c.enabled ? "ON" : "OFF") + (SellManager.isRunning() ? " (selling right now)" : ""));
-        msg(src, "Command: /" + c.sellCommand.replaceFirst("^/", "")
-                + "   held-item mode: " + c.useHeldItem + "   hotbar slot: " + c.hotbarSlot);
+        if (c.guiMode) {
+            msg(src, "Mode: GUI   opens shop with: /" + c.sellCommand.replaceFirst("^/", "")
+                    + "   click steps: " + c.guiSteps.size() + "   repeat last click: " + c.guiRepeatLastClick);
+        } else {
+            msg(src, "Mode: command   sells with: /" + c.sellCommand.replaceFirst("^/", "")
+                    + "   held-item mode: " + c.useHeldItem + "   hotbar slot: " + c.hotbarSlot);
+        }
         msg(src, "Trigger: inventory completely full (free slots now: " + SellManager.freeSlots(src.getPlayer())
                 + ")   delay: " + c.delayTicks + "t   cooldown: " + (c.cooldownTicks / 20) + "s");
         msg(src, "Baritone: " + (SellManager.BARITONE_PRESENT ? "found" : "not found")
